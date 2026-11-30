@@ -10,40 +10,47 @@ type Props = {
 };
 
 export default function MorePageItemAd({
-  adClient = process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID,
+  adClient = process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID ||
+    "ca-pub-8566989289200896",
   adSlot = "2408029349",
 }: Props) {
-  const adRef = useRef<HTMLDivElement>(null);
+  const insRef = useRef<HTMLModElement>(null);
 
-  const { isLoading } = useAdSense(
+  const { isLoading, hasError, isUnfilled } = useAdSense(
     {
       adClient,
       adSlot,
       adLayout: "in-article",
-      adFormat: "auto",
-      fullWidthResponsive: true,
+      adFormat: "fluid",
     },
-    adRef
+    insRef
   );
+
+  if (hasError || isUnfilled) {
+    return null;
+  }
 
   return (
     <div
-      ref={adRef}
       className="w-full mt-10 mb-20 px-4 min-h-[120px]"
-      key={"more-page-item-ad"}
+      key="more-page-item-ad"
     >
       <AdContainer className="max-w-2xl mx-auto" label="아이템 광고">
-        {isLoading && (
-          <AdSkeleton height="h-32 sm:h-40" className="rounded-lg" />
-        )}
-        <div className="w-full">
+        <div className="relative w-full min-h-[120px]">
+          {isLoading && (
+            <AdSkeleton
+              height="h-32 sm:h-40"
+              className="rounded-lg absolute inset-0 pointer-events-none"
+            />
+          )}
           <ins
-            className="adsbygoogle block w-full min-h-[120px] rounded-lg"
+            ref={insRef}
+            className="adsbygoogle w-full min-h-[120px] rounded-lg"
+            style={{ display: "block", textAlign: "center" }}
             data-ad-layout="in-article"
+            data-ad-format="fluid"
             data-ad-client={adClient}
             data-ad-slot={adSlot}
-            data-ad-format="auto"
-            data-full-width-responsive="true"
           ></ins>
         </div>
       </AdContainer>

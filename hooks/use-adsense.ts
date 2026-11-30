@@ -1,12 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-// 컨테이너가 유효한 크기를 가지는지 확인
+// 요소가 실제 렌더링 폭을 가지는지 확인
 export function hasValidSize(element: HTMLElement | null): boolean {
   if (!element) return false;
-  const rect = element.getBoundingClientRect();
-  return rect.width > 0 && rect.height > 0;
+  return element.getBoundingClientRect().width > 0 || element.offsetWidth > 0;
 }
 
 // AdSense 환경 설정 확인
@@ -45,53 +44,103 @@ export interface AdConfig {
   fullWidthResponsive?: boolean;
 }
 
+const FALLBACK_LOADING_CLEAR_MS = 2500;
+
 export function useAdSense(
   config: AdConfig,
-  containerRef?: React.RefObject<HTMLElement>
+  insRef?: React.RefObject<HTMLElement>
 ) {
+  const adClient = config.adClient;
+  const adSlot = config.adSlot;
+
   const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
+  const [isUnfilled, setIsUnfilled] = useState(false);
+  const pushedRef = useRef(false);
+  const fallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // 설정이 유효한지 메모이제이션으로 확인
-  const configValidation = useMemo(() => {
-    return validateAdSenseConfig(config);
-  }, [config]);
+  const configValidation = useMemo(
+    () => validateAdSenseConfig({ adClient, adSlot }),
+    [adClient, adSlot]
+  );
 
-  const pushAd = useCallback(() => {
-    try {
-      // 설정 유효성 확인
-      if (!configValidation.isValid) {
-        console.warn(
-          "AdSense: Invalid configuration -",
-          configValidation.error
-        );
-        setHasError(true);
-        setIsLoading(false);
-        return;
-      }
+  const syncStatusFromElement = useCallback((el: HTMLElement) => {
+    const adStatus = el.getAttribute("data-ad-status");
+    const pushStatus =
+      el.getAttribute("data-adsbygoogle-status") || el.dataset?.adsbygoogleStatus;
 
-      // 컨테이너 크기 확인 (있는 경우만)
-      if (containerRef && !hasValidSize(containerRef.current)) {
-        console.warn("AdSense: Container size is invalid, skipping ad load");
-        return;
-      }
-
-      // AdSense 광고 푸시
-      try {
-        (window.adsbygoogle = window.adsbygoogle || []).push({});
-      }
-      catch (e) {
-        console.error("Adsense push error:", e);
-      }
+    if (adStatus === "unfilled") {
+      setIsUnfilled(true);
+      setIsVisible(false);
       setIsLoading(false);
+      return true;
+    }
+
+    if (adStatus === "filled" || pushStatus === "done") {
+      setIsUnfilled(false);
       setIsVisible(true);
-    } catch (error) {
-      console.error("AdSense error:", error);
+      setIsLoading(false);
+      return true;
+    }
+
+    return false;
+  }, []);
+
+  const tryPush = useCallback((): boolean => {
+    if (!configValidation.isValid) {
+      console.warn(
+        "AdSense: Invalid configuration -",
+        configValidation.error
+      );
       setHasError(true);
       setIsLoading(false);
+      return true;
     }
-  }, [configValidation.isValid, configValidation.error, containerRef]);
+
+    const el = insRef?.current ?? null;
+    if (insRef && !el) {
+      return false;
+    }
+
+    if (el) {
+      const existingStatus =
+        el.getAttribute("data-adsbygoogle-status") ||
+        el.dataset?.adsbygoogleStatus;
+      if (existingStatus) {
+        pushedRef.current = true;
+        if (!syncStatusFromElement(el)) {
+          setIsLoading(false);
+          setIsVisible(true);
+        }
+        return true;
+      }
+
+      if (!hasValidSize(el)) {
+        return false;
+      }
+    }
+
+    if (pushedRef.current) {
+      return true;
+    }
+
+    pushedRef.current = true;
+    try {
+      (window.adsbygoogle = window.adsbygoogle || []).push({});
+      if (fallbackTimerRef.current) {
+        clearTimeout(fallbackTimerRef.current);
+      }
+      fallbackTimerRef.current = setTimeout(() => {
+        setIsLoading(false);
+      }, FALLBACK_LOADING_CLEAR_MS);
+    } catch (e) {
+      console.error("Adsense push error:", e);
+      setIsLoading(false);
+    }
+
+    return true;
+  }, [configValidation.error, configValidation.isValid, insRef, syncStatusFromElement]);
 
   useEffect(() => {
     if (typeof window === "undefined") {
@@ -100,65 +149,69 @@ export function useAdSense(
       return;
     }
 
-    let timeoutId: NodeJS.Timeout;
-    let scriptCheckCount = 0;
-    let containerCheckCount = 0;
-    const maxScriptRetries = 100; // 10초 (100ms * 100)
-    const maxContainerRetries = 50; // 5초 (100ms * 50)
+    if (!configValidation.isValid) {
+      setHasError(true);
+      setIsLoading(false);
+      return;
+    }
 
-    // AdSense 스크립트 로드 대기 (더 긴 시간)
-    const checkAdSenseScript = () => {
-      // 스크립트가 로드되면 컨테이너 크기 확인
-      if (containerRef) {
-        const checkContainerSize = () => {
-          if (hasValidSize(containerRef.current)) {
-            pushAd();
-          } else if (containerCheckCount < maxContainerRetries) {
-            containerCheckCount++;
-            timeoutId = setTimeout(checkContainerSize, 100);
-          } else {
-            console.warn("AdSense: Container size check timeout");
-            setHasError(true);
-            setIsLoading(false);
-          }
-        };
-        timeoutId = setTimeout(checkContainerSize, 100);
-      } else {
-        // 컨테이너 참조가 없는 경우 바로 로드
-        timeoutId = setTimeout(pushAd, 100);
+    const el = insRef?.current ?? null;
+    let mutationObserver: MutationObserver | null = null;
+    let resizeObserver: ResizeObserver | null = null;
+
+    if (el && typeof MutationObserver !== "undefined") {
+      mutationObserver = new MutationObserver(() => {
+        syncStatusFromElement(el);
+      });
+      mutationObserver.observe(el, {
+        attributes: true,
+        attributeFilter: ["data-adsbygoogle-status", "data-ad-status"],
+      });
+    }
+
+    const pushed = tryPush();
+
+    if (!pushed && el && typeof ResizeObserver !== "undefined") {
+      resizeObserver = new ResizeObserver(() => {
+        if (tryPush()) {
+          resizeObserver?.disconnect();
+        }
+      });
+      resizeObserver.observe(el);
+      if (el.parentElement) {
+        resizeObserver.observe(el.parentElement);
       }
-    };
-
-    // 초기 지연 후 스크립트 확인 시작
-    timeoutId = setTimeout(checkAdSenseScript, 500);
+    }
 
     return () => {
-      if (timeoutId) {
-        clearTimeout(timeoutId);
+      mutationObserver?.disconnect();
+      resizeObserver?.disconnect();
+      if (fallbackTimerRef.current) {
+        clearTimeout(fallbackTimerRef.current);
+        fallbackTimerRef.current = null;
       }
     };
-  }, [pushAd, containerRef]);
+  }, [configValidation.isValid, insRef, syncStatusFromElement, tryPush]);
 
   const retryAd = useCallback(() => {
     setHasError(false);
+    setIsUnfilled(false);
     setIsLoading(true);
-    setTimeout(pushAd, 100);
-  }, [pushAd]);
+    const el = insRef?.current ?? null;
+    const existingStatus =
+      el?.getAttribute("data-adsbygoogle-status") ||
+      el?.dataset?.adsbygoogleStatus;
+    if (!existingStatus) {
+      pushedRef.current = false;
+    }
+    tryPush();
+  }, [insRef, tryPush]);
 
   return {
     isLoading,
     hasError,
     isVisible,
+    isUnfilled,
     retryAd,
-    // 개발 환경에서만 노출되는 디버깅 정보
-    ...(process.env.NODE_ENV === "development" && {
-      debug: {
-        configValid: configValidation.isValid,
-        configError: configValidation.error,
-        containerSize: containerRef?.current
-          ? hasValidSize(containerRef.current)
-          : null,
-      },
-    }),
   };
 }

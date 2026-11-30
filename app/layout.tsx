@@ -81,11 +81,15 @@ export default function RootLayout({
   return (
     <html lang="ko">
       <head>
-        <Script
-          src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${adsenseClientId}`}
-          crossOrigin="anonymous"
-          strategy="afterInteractive"
-        />
+        {adsenseClientId && (
+          <Script
+            id="google-adsense"
+            async
+            src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${adsenseClientId}`}
+            crossOrigin="anonymous"
+            strategy="afterInteractive"
+          />
+        )}
       </head>
       <body className={clsx(fontTitle.variable, fontBody.variable)}>
         {/* 구조화 데이터: CreativeWork */}
