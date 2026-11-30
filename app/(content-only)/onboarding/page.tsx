@@ -16,7 +16,7 @@ export default async function OnboardingPage() {
   const metadata = userData.user?.user_metadata as TwitterMetadata;
 
   // Auto generate nickname and slug.
-  const { nickname, slug } = await fetchRandomNicknameAndSlug(metadata);
+  const { nickname, slug } = await fetchRandomNicknameAndSlug();
 
   return (
     <Onboarding
