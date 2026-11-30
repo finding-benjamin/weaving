@@ -20,19 +20,23 @@ async function getIdsAndSlugs() {
     console.error(error);
     return [];
   }
-  return data.map(
+  return data.flatMap(
     (data: {
       id: string;
       profile_id: string;
-      profile: { slug: string }[] | { slug: string };
+      profile: { slug: string }[] | { slug: string } | null;
     }) => {
-      const profileSlug = Array.isArray(data.profile)
-        ? data.profile[0].slug
-        : data.profile.slug;
-      return {
-        id: data.id,
-        slug: profileSlug,
-      };
+      const profile = Array.isArray(data.profile)
+        ? data.profile[0]
+        : data.profile;
+      // 프로필이 없으면 URL을 만들 수 없으므로 사이트맵에서 제외
+      if (!profile?.slug) return [];
+      return [
+        {
+          id: data.id,
+          slug: profile.slug,
+        },
+      ];
     }
   );
 }
