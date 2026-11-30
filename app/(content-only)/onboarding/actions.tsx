@@ -3,12 +3,10 @@
 import { createClient } from "@/utils/supabase/server";
 import { adjective } from "@/utils/word-dictionary/adjective";
 import { color } from "@/utils/word-dictionary/color";
-import { en, Faker, generateMersenne53Randomizer } from "@faker-js/faker";
+import { en, Faker } from "@faker-js/faker";
 
-const randomizer = generateMersenne53Randomizer();
 const faker = new Faker({
   locale: en,
-  randomizer,
 });
 
 export async function createSurveyResponse(choices: string[]) {
@@ -26,13 +24,7 @@ export async function createSurveyResponse(choices: string[]) {
   return { error };
 }
 
-export async function fetchRandomNicknameAndSlug(metadata: TwitterMetadata) {
-  // provider_id로부터 안정적인 해시를 생성합니다
-
-  // 해시를 기반으로 시드를 설정합니다
-  // const seedInt = parseInt(metadata.provider_id);
-  // randomizer.seed(seedInt);
-
+export async function fetchRandomNicknameAndSlug() {
   const colorIndex = faker.number.int(color.ko.length - 1);
   const adjectiveIndex = faker.number.int(adjective.ko.length - 1);
 

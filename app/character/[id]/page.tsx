@@ -1,24 +1,29 @@
 import { fetchCharacter } from "@/app/(with-ui)/u/[slug]/[id]/actions";
 import { fetchProfileById } from "@/app/(with-ui)/u/[slug]/actions";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 export default async function RedirectCharacterPage({
   params,
 }: {
-  params: { id: number };
+  params: { id: string };
 }) {
-  const { id } = params;
+  // 경로 파라미터는 문자열이므로, 잘못된 값이 조회로 내려가지 않게 먼저 거릅니다
+  const id = Number(params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    notFound();
+  }
+
   const character = await fetchCharacter(id);
 
   if (!character) {
-    throw new Error("Character not found");
+    notFound();
   }
 
   const profile = await fetchProfileById(character.profile_id);
 
   if (!profile?.data?.slug) {
-    throw new Error("Profile not found");
+    notFound();
   }
 
-  redirect(`/u/${profile?.data?.slug}/${character.id}`); // Redirect to the character page
+  redirect(`/u/${profile.data.slug}/${character.id}`); // Redirect to the character page
 }
