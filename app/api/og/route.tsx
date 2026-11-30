@@ -1,16 +1,17 @@
-
 /* eslint-disable @next/next/no-img-element */
 import { isAllowedExternalUrl } from "@/utils/image";
+import {
+  fetchThumbnailAsPngDataUrl,
+  loadOgBackgroundDataUrl,
+  loadPretendardFont,
+  materializeOgImageResponse,
+} from "@/utils/og-image";
 import { ImageResponse } from "next/og";
 
-export const runtime = "edge";
+export const runtime = "nodejs";
 
 // Cache duration in seconds (12 hours)
 const CACHE_MAX_AGE = 43200;
-
-const pretendardFont = fetch(
-  "https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/public/static/Pretendard-ExtraBold.otf"
-).then(async (res) => await res.arrayBuffer());
 
 export async function GET(request: Request) {
   try {
@@ -31,19 +32,17 @@ export async function GET(request: Request) {
       return new Response("Untrusted thumbnail URL", { status: 400 });
     }
 
-    const imageRes = await fetch(thumbnail);
+    const [dataUrl, backgroundDataUrl, fontData] = await Promise.all([
+      fetchThumbnailAsPngDataUrl(thumbnail),
+      loadOgBackgroundDataUrl(),
+      loadPretendardFont(),
+    ]);
 
-    if (!imageRes.ok) {
+    if (!dataUrl) {
       return new Response("Failed to load thumbnail", { status: 400 });
     }
-    const imageBuffer = await imageRes.arrayBuffer();
 
-    // Convert ArrayBuffer to base64 data URL for @vercel/og
-    const base64Image = Buffer.from(imageBuffer).toString("base64");
-    const contentType = imageRes.headers.get("content-type") || "image/png";
-    const dataUrl = `data:${contentType};base64,${base64Image}`;
-
-    return new ImageResponse(
+    const imageResponse = new ImageResponse(
       (
         <div
           style={{
@@ -59,10 +58,7 @@ export async function GET(request: Request) {
           }}
         >
           <img
-            src={
-              process.env.NEXT_PUBLIC_BASE_URL +
-              "/assets/images/og/without-logo.png"
-            }
+            src={backgroundDataUrl}
             alt="without-logo"
             width={600}
             height={315}
@@ -158,18 +154,17 @@ export async function GET(request: Request) {
         fonts: [
           {
             name: "Pretendard-ExtraBold",
-            data: await pretendardFont,
+            data: fontData,
             weight: 800,
             style: "normal",
           },
         ],
-        headers: {
-          "Cache-Control": `public, max-age=${CACHE_MAX_AGE}, s-maxage=${CACHE_MAX_AGE}, stale-while-revalidate=${CACHE_MAX_AGE}`,
-          "CDN-Cache-Control": `public, max-age=${CACHE_MAX_AGE}`,
-        },
       }
     );
+
+    return await materializeOgImageResponse(imageResponse, CACHE_MAX_AGE);
   } catch (e: unknown) {
+    console.error("OG API generation error:", e);
     return new Response(`Failed to generate the image`, {
       status: 500,
     });
