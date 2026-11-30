@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import MorePageResultAd from "@/components/ads/more-result-ad";
+import SidebarAd from "@/components/ads/sidebar-ad";
 import { useAdSense, validateAdSenseConfig } from "@/hooks/use-adsense";
 import { act, cleanup, render, renderHook } from "@testing-library/react";
 import React, { useRef } from "react";
@@ -132,5 +133,48 @@ describe("useAdSense & Ad components", () => {
 
     expect((window as any).adsbygoogle).toHaveLength(0);
     expect(result.current.hasError).toBe(false);
+  });
+
+  it("mounts SidebarAd only when viewport matches desktop (>=1024px)", () => {
+    const mockMatchMedia = (matches: boolean) =>
+      vi.fn().mockImplementation((query: string) => ({
+        matches,
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }));
+
+    // Mobile (<1024px)
+    window.matchMedia = mockMatchMedia(false);
+    const mobileRender = render(
+      <SidebarAd adClient="ca-pub-8566989289200896" adSlot="5446812182" />
+    );
+    expect(mobileRender.container.querySelector("ins.adsbygoogle")).toBeNull();
+    expect((window as any).adsbygoogle).toHaveLength(0);
+    mobileRender.unmount();
+
+    // Desktop (>=1024px)
+    window.matchMedia = mockMatchMedia(true);
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+      width: 160,
+      height: 600,
+      top: 0,
+      left: 0,
+      bottom: 600,
+      right: 160,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    const desktopRender = render(
+      <SidebarAd adClient="ca-pub-8566989289200896" adSlot="5446812182" />
+    );
+    const ins = desktopRender.container.querySelector(
+      "ins.adsbygoogle"
+    ) as HTMLElement;
+    expect(ins).not.toBeNull();
+    expect(ins.style.width).toBe("160px");
+    expect(ins.style.height).toBe("600px");
+    expect((window as any).adsbygoogle).toHaveLength(1);
   });
 });

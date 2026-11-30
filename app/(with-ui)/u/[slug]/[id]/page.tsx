@@ -113,7 +113,7 @@ export default async function CharacterPage({
           }}
         />
       </Suspense>
-      <div className="content-visibility-auto">
+      <div className="w-full content-visibility-auto">
         <MorePageResultAd />
       </div>
     </main>
