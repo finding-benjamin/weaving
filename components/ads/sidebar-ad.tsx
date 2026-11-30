@@ -1,6 +1,6 @@
 "use client";
 
-import { useAdSense } from "@/hooks/use-adsense";
+import { useAdSense, useIsDesktop } from "@/hooks/use-adsense";
 import { useRef } from "react";
 import { AdContainer, AdSkeleton } from "./ad-components";
 
@@ -10,7 +10,7 @@ type Props = {
   adSlot?: string;
 };
 
-export default function SidebarAd({
+function SidebarAdUnit({
   position = "left",
   adClient = process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID ||
     "ca-pub-8566989289200896",
@@ -34,7 +34,7 @@ export default function SidebarAd({
     <div
       key={"sidebar-ad-" + position}
       className={`
-        fixed top-14 z-10 hidden lg:block
+        fixed top-14 z-10
         transition-all duration-300 ease-in-out
         ${position === "left" ? "left-2" : "right-2"}
       `}
@@ -65,4 +65,12 @@ export default function SidebarAd({
       </div>
     </div>
   );
+}
+
+export default function SidebarAd(props: Props) {
+  const isDesktop = useIsDesktop(1024);
+  if (!isDesktop) {
+    return null;
+  }
+  return <SidebarAdUnit {...props} />;
 }
