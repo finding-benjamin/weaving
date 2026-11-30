@@ -49,6 +49,7 @@ export async function updateUniverse(
         image,
         `${profileId}_${Math.floor(Math.random() * 10000).toString()}`,
         ImagePath.UNIVERSE,
+        true,
         true
       );
       imageUrl = [newImageUrl];

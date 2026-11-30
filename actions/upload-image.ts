@@ -1,8 +1,8 @@
 "use server";
 
 import { ImagePath } from "@/types/image";
-import { getPngFileName } from "@/utils/image";
-import { pngBuffer } from "@/utils/image.server";
+import { getPngFileName, getWebPFileName } from "@/utils/image";
+import { pngBuffer, webpBuffer } from "@/utils/image.server";
 import { createClient } from "@/utils/supabase/server";
 import * as Sentry from "@sentry/nextjs";
 
@@ -18,9 +18,26 @@ if (!OCI_WRITE_URL || !OCI_READ_URL) {
   throw err;
 }
 
+const THUMBNAIL_MAX_DIMENSION = 512;
+const FULL_IMAGE_MAX_DIMENSION = 1600;
+
+function getMaxDimension(imagePath: string): number {
+  switch (imagePath) {
+    case ImagePath.PROFILE:
+    case ImagePath.CHARACTER_THUMBNAIL:
+    case ImagePath.UNIVERSE_THUMBNAIL:
+      return THUMBNAIL_MAX_DIMENSION;
+    case ImagePath.CHARACTER:
+    case ImagePath.UNIVERSE:
+    default:
+      return FULL_IMAGE_MAX_DIMENSION;
+  }
+}
+
 export async function uploadImageToObjectStorage(
   file: Buffer,
-  fileName: string
+  fileName: string,
+  contentType: string = "image/png"
 ): Promise<{ url: string }> {
   try {
     const writeUrl = `${OCI_WRITE_URL}${fileName}`;
@@ -29,7 +46,7 @@ export async function uploadImageToObjectStorage(
     const response = await fetch(writeUrl, {
       method: "PUT",
       headers: {
-        "Content-Type": "image/png",
+        "Content-Type": contentType,
       },
       body: file as unknown as BodyInit,
     });
@@ -72,13 +89,18 @@ export async function uploadImageOnly(file: FormData, imagePath: string) {
   }
 
   // 이미지를 최적화
-  const pngFile = await pngBuffer(Buffer.from(await image.arrayBuffer()));
+  const maxSize = getMaxDimension(imagePath);
+  const pngFile = await pngBuffer(
+    Buffer.from(await image.arrayBuffer()),
+    maxSize
+  );
   const finalFileName = getPngFileName(image.name);
   const fullPath = `${imagePath}/${finalFileName}`;
 
   const { url } = await uploadImageToObjectStorage(
     Buffer.from(pngFile),
-    fullPath
+    fullPath,
+    "image/png"
   );
   return url;
 }
@@ -96,14 +118,22 @@ export async function uploadImage(
   }
 
   // 이미지를 최적화
-  const pngFile = await pngBuffer(Buffer.from(await image.arrayBuffer()));
-  const finalFileName = getPngFileName(image.name);
+  const maxSize = getMaxDimension(imagePath);
+  const rawBuffer = Buffer.from(await image.arrayBuffer());
+  const optimizedBuffer = convertToWebp
+    ? await webpBuffer(rawBuffer, maxSize)
+    : await pngBuffer(rawBuffer, maxSize);
+  const finalFileName = convertToWebp
+    ? getWebPFileName(image.name)
+    : getPngFileName(image.name);
+  const contentType = convertToWebp ? "image/webp" : "image/png";
   const fullPath = `${imagePath}/${characterId}_${finalFileName}`;
 
   if (useObjectStorage) {
     const { url } = await uploadImageToObjectStorage(
-      Buffer.from(pngFile),
-      fullPath
+      Buffer.from(optimizedBuffer),
+      fullPath,
+      contentType
     );
     return url;
   }
@@ -112,7 +142,7 @@ export async function uploadImage(
 
   const { data: fileData, error: fileError } = await supabase.storage
     .from("assets")
-    .upload(fullPath, pngFile);
+    .upload(fullPath, optimizedBuffer, { contentType });
 
   if (fileError) {
     console.error("Supabase 업로드 오류:", fileError);
