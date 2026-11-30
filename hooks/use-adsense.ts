@@ -44,6 +44,27 @@ export interface AdConfig {
   fullWidthResponsive?: boolean;
 }
 
+export function useIsDesktop(minWidth: number = 1024): boolean {
+  const [isDesktop, setIsDesktop] = useState(false);
+
+  useEffect(() => {
+    if (
+      typeof window === "undefined" ||
+      typeof window.matchMedia !== "function"
+    ) {
+      return;
+    }
+
+    const mql = window.matchMedia(`(min-width: ${minWidth}px)`);
+    setIsDesktop(mql.matches);
+    const onChange = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+    mql.addEventListener("change", onChange);
+    return () => mql.removeEventListener("change", onChange);
+  }, [minWidth]);
+
+  return isDesktop;
+}
+
 const FALLBACK_LOADING_CLEAR_MS = 2500;
 
 export function useAdSense(

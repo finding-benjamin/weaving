@@ -1,10 +1,10 @@
 "use client";
 
 import { AdContainer, AdSkeleton } from "@/components/ads/ad-components";
-import { useAdSense } from "@/hooks/use-adsense";
+import { useAdSense, useIsDesktop } from "@/hooks/use-adsense";
 import { useRef } from "react";
 
-export default function MoreListAd() {
+function MoreListAdUnit() {
   const insRef = useRef<HTMLModElement>(null);
   const adClient =
     process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID || "ca-pub-8566989289200896";
@@ -27,7 +27,7 @@ export default function MoreListAd() {
   return (
     <article
       key="more-page-ad"
-      className="more-list-item min-h-[170px] h-full p-0 hidden lg:block"
+      className="more-list-item min-h-[170px] h-full p-0"
     >
       <AdContainer className="w-full h-full" label="더보기 페이지 광고">
         <div className="relative h-full w-full min-h-[170px]">
@@ -51,4 +51,12 @@ export default function MoreListAd() {
       </AdContainer>
     </article>
   );
+}
+
+export default function MoreListAd() {
+  const isDesktop = useIsDesktop(1024);
+  if (!isDesktop) {
+    return null;
+  }
+  return <MoreListAdUnit />;
 }
