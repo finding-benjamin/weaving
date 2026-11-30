@@ -58,6 +58,7 @@ export async function createUniverse(formData: FormData) {
         image,
         `${profileId}_${Math.floor(Math.random() * 10000).toString()}`,
         ImagePath.UNIVERSE,
+        true,
         true
       );
 
