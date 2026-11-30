@@ -18,22 +18,27 @@ import {
   Share2,
   Users,
 } from "lucide-react";
+import { useAdSense } from "@/hooks/use-adsense";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export default function Landing() {
   const [activeFeature, setActiveFeature] = useState(0);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
-  const [isPushed, setIsPushed] = useState(false);
+  const landingAdRef = useRef<HTMLModElement>(null);
+  const adClient =
+    process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID || "ca-pub-8566989289200896";
 
-  useEffect(() => {
-    try {
-      isPushed || ((window.adsbygoogle = window.adsbygoogle || []).push({}), setIsPushed(true));
-    } catch (e) {
-      console.error("Adsense error:", e);
-    }
-  }, []);
+  useAdSense(
+    {
+      adClient,
+      adSlot: "1043165761",
+      adFormat: "auto",
+      fullWidthResponsive: true,
+    },
+    landingAdRef
+  );
 
   const features = [
     {
@@ -470,15 +475,18 @@ export default function Landing() {
           <div className="container mx-auto px-4 text-center">
             {/* Adsense Ad */}
             <ErrorBoundary fallback={<div />}>
-              <ins
-                key="landing-adsense-ad-1"
-                className="adsbygoogle bg-background-dark"
-                style={{ display: "block" }}
-                data-ad-client="ca-pub-8566989289200896"
-                data-ad-slot="1043165761"
-                data-ad-format="auto"
-                data-full-width-responsive="true"
-              ></ins>
+              <div className="w-full min-h-[100px]">
+                <ins
+                  ref={landingAdRef}
+                  key="landing-adsense-ad-1"
+                  className="adsbygoogle bg-background-dark"
+                  style={{ display: "block" }}
+                  data-ad-client={adClient}
+                  data-ad-slot="1043165761"
+                  data-ad-format="auto"
+                  data-full-width-responsive="true"
+                ></ins>
+              </div>
             </ErrorBoundary>
           </div>
         </section>

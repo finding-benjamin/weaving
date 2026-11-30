@@ -10,43 +10,43 @@ type Props = {
 };
 
 export default function MorePageResultAd({
-  adClient = process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID,
+  adClient = process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID ||
+    "ca-pub-8566989289200896",
   adSlot = "8926557427",
 }: Props) {
-  const containerRef = useRef<HTMLDivElement>(null);
+  const insRef = useRef<HTMLModElement>(null);
 
-  const { isLoading } = useAdSense(
+  const { isLoading, hasError, isUnfilled } = useAdSense(
     {
       adClient,
       adSlot,
       adFormat: "auto",
       fullWidthResponsive: true,
     },
-    containerRef
+    insRef
   );
 
-  // 광고가 뷰포트에 들어오지 않았을 때 placeholder
-  if (!isLoading) {
-    return (
-      <div
-        ref={containerRef}
-        className="w-full max-w-md mx-auto mb-6 min-h-[160px]"
-        aria-hidden="true"
-      />
-    );
+  if (hasError || isUnfilled) {
+    return null;
   }
 
   return (
     <div
-      ref={containerRef}
       className="w-full max-w-md mx-auto mb-6 min-h-[160px]"
-      key={"more-page-result-ad"}
+      key="more-page-result-ad"
     >
       <AdContainer className="w-full" label="결과 페이지 광고">
-        <AdSkeleton height="h-40" className="rounded-lg" />
-        <div className="w-full h-full">
+        <div className="relative w-full min-h-[160px]">
+          {isLoading && (
+            <AdSkeleton
+              height="h-40"
+              className="rounded-lg absolute inset-0 pointer-events-none"
+            />
+          )}
           <ins
-            className="adsbygoogle block w-full min-h-[160px] rounded-lg"
+            ref={insRef}
+            className="adsbygoogle w-full min-h-[160px] rounded-lg"
+            style={{ display: "block" }}
             data-ad-client={adClient}
             data-ad-slot={adSlot}
             data-ad-format="auto"

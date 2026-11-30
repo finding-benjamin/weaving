@@ -1,7 +1,7 @@
 "use client";
 
 import { useAdSense } from "@/hooks/use-adsense";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { AdContainer, AdSkeleton } from "./ad-components";
 
 type Props = {
@@ -12,35 +12,31 @@ type Props = {
 
 export default function SidebarAd({
   position = "left",
-  adClient = process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID,
+  adClient = process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID ||
+    "ca-pub-8566989289200896",
   adSlot = "5446812182",
 }: Props) {
-  const adRef = useRef<HTMLDivElement>(null);
-  const [isSticky, setIsSticky] = useState(false);
+  const insRef = useRef<HTMLModElement>(null);
 
-  const { isLoading, hasError } = useAdSense(
+  const { isLoading, hasError, isUnfilled } = useAdSense(
     {
       adClient,
       adSlot,
-      adFormat: "auto",
-      fullWidthResponsive: true,
     },
-    adRef
+    insRef
   );
 
-  if (hasError) {
+  if (hasError || isUnfilled) {
     return null;
   }
 
   return (
     <div
-      ref={adRef}
       key={"sidebar-ad-" + position}
       className={`
         fixed top-14 z-10 hidden lg:block
         transition-all duration-300 ease-in-out
         ${position === "left" ? "left-2" : "right-2"}
-        ${isSticky ? "opacity-90" : "opacity-100"}
       `}
       style={{
         width: "160px",
@@ -49,21 +45,22 @@ export default function SidebarAd({
     >
       <div className="sticky top-4 h-fit max-h-[600px] overflow-hidden">
         <AdContainer className="w-full" label={`사이드바 광고 (${position})`}>
-          {isLoading && (
-            <AdSkeleton
-              width="w-full"
-              height="h-[600px]"
-              className="rounded-lg border border-gray-200"
-            />
-          )}
-          <ins
-            className="adsbygoogle block w-full h-[600px] rounded-lg border border-gray-100"
-            style={{ display: "block" }}
-            data-ad-client={adClient}
-            data-ad-slot={adSlot}
-            data-ad-format="auto"
-            data-full-width-responsive="true"
-          ></ins>
+          <div className="relative w-[160px] h-[600px]">
+            {isLoading && (
+              <AdSkeleton
+                width="w-full"
+                height="h-[600px]"
+                className="rounded-lg border border-gray-200 absolute inset-0 pointer-events-none"
+              />
+            )}
+            <ins
+              ref={insRef}
+              className="adsbygoogle rounded-lg border border-gray-100"
+              style={{ display: "inline-block", width: "160px", height: "600px" }}
+              data-ad-client={adClient}
+              data-ad-slot={adSlot}
+            ></ins>
+          </div>
         </AdContainer>
       </div>
     </div>

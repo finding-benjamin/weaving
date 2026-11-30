@@ -1,16 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useAdSense } from "@/hooks/use-adsense";
+import { useRef } from "react";
 
 export default function HeaderAd() {
-  const [isPushed, setIsPushed] = useState(false);
-  useEffect(() => {
-    try {
-      isPushed || ((window.adsbygoogle = window.adsbygoogle || []).push({}), setIsPushed(true));
-    } catch (e) {
-      console.error("Adsense error:", e);
-    }
-  }, []);
+  const insRef = useRef<HTMLModElement>(null);
+  const adClient =
+    process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID || "ca-pub-8566989289200896";
+
+  useAdSense(
+    {
+      adClient,
+      adSlot: "3734400914",
+    },
+    insRef
+  );
 
   return (
     <div
@@ -18,10 +22,11 @@ export default function HeaderAd() {
       style={{ height: "50px" }}
     >
       <ins
-        className="adsbygoogle block"
-        data-ad-client="ca-pub-8566989289200896"
+        ref={insRef}
+        className="adsbygoogle"
+        data-ad-client={adClient}
         data-ad-slot="3734400914"
-        style={{ display: "block", width: "320px", height: "50px" }}
+        style={{ display: "inline-block", width: "320px", height: "50px" }}
       ></ins>
     </div>
   );
