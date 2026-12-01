@@ -2,7 +2,7 @@
 
 import sharp from "sharp";
 
-function createPipeline(buffer: Buffer, maxSize?: number): sharp.Sharp {
+function createPipeline(buffer: Buffer, maxSize?: number) {
   let pipeline = sharp(buffer).rotate();
   if (maxSize) {
     pipeline = pipeline.resize({
