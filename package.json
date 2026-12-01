@@ -63,11 +63,11 @@
     "react-hook-form": "^7.57.0",
     "react-image-crop": "^11.0.5",
     "recharts": "2.15.4",
-    "sharp": "^0.34.2",
+    "sharp": "^0.35.6",
     "tailwind-merge": "^2.6.0",
     "tailwindcss-animate": "^1.0.7",
     "url-loader": "^4.1.1",
-    "zod": "^3.25.64"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@chromatic-com/storybook": "^1.6.1",
@@ -97,7 +97,7 @@
     "tailwindcss": "^3.4.1",
     "typescript": "^5",
     "vite-tsconfig-paths": "^5.1.4",
-    "vitest": "^3.2.4"
+    "vitest": "^5.1.2"
   },
   "trustedDependencies": [
     "@sentry/cli",
